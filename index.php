@@ -50,6 +50,18 @@ $datetime->modify('-60 day');
 
 $db = new mysqli($configHost, $configUser, $configPass, $configDb);
 
+// table columns, one for every half hour when the attendance is measured
+$times = [];
+for ($hour = 7; $hour < 22; $hour++) {
+	$times[] = sprintf('%02d:00', $hour);
+	$times[] = sprintf('%02d:30', $hour);
+}
+
+$htmlTimes = '';
+foreach ($times as $time) {
+	$htmlTimes .= '<th>' . ltrim($time, '0') . '</th>';
+}
+
 // average at time for the last 60 days
 $resultAvgTime = $db->query("
 	SELECT ROUND(AVG(`number`)) as 'average',
@@ -65,37 +77,40 @@ $resultAvgTime = $db->query("
 	GROUP BY `time`
 	ORDER BY `time`");
 
-$htmlAvgTime = '<tr>';
+$averages = [];
 while ($row = $resultAvgTime->fetch_assoc()) {
-	$htmlAvgTime .= '<td>' . $row['average'] . '</td>';
+	$averages[$row['time']] = $row['average'];
+}
+
+$htmlAvgTime = '<tr>';
+foreach ($times as $time) {
+	$htmlAvgTime .= '<td>' . ($averages[$time] ?? '') . '</td>';
 }
 $htmlAvgTime .= '</tr>';
 
 // all data for the last 60 days
 $resultAll = $db->query("SELECT * FROM `pool` WHERE `datetime` > '" . $datetime->format('Y-m-d') . "' ORDER BY `datetime`");
 
-$htmlAll = '';
-$dayActual = '0';
-$first = true;
+$days = [];
 while ($row = $resultAll->fetch_assoc()) {
-	$day = date('d', strtotime($row['datetime']));
-
-	if ($day != $dayActual) {
-		$dayActual = $day;
-		if ($first) {
-			$first = false;
-		} else {
-			$htmlAll .= '</tr>';
-		}
-		$dayOfWeek = date('N', strtotime($row['datetime']));
-		$htmlAll .= '<tr class="day' . $dayOfWeek . '">';
-		$htmlAll .= '<td class="grey">' . dayOfWeek((int) $dayOfWeek) . '</td>';
-		$htmlAll .= '<td class="grey">' . date('d. m.', strtotime($row['datetime'])) . '</td>';
-	}
-
-	$htmlAll .= '<td>' . $row['number'] . '</td>';
+	$timestamp = strtotime($row['datetime']);
+	$time = date('H', $timestamp) . ((int) date('i', $timestamp) < 30 ? ':00' : ':30');
+	$days[date('Y-m-d', $timestamp)][$time] = $row['number']; // the last measurement wins
 }
-$htmlAll .= '</tr>' . PHP_EOL;
+
+$htmlAll = '';
+foreach ($days as $date => $numbers) {
+	$timestamp = strtotime($date);
+	$dayOfWeek = date('N', $timestamp);
+	$htmlAll .= '<tr class="day' . $dayOfWeek . '">';
+	$htmlAll .= '<td class="grey">' . dayOfWeek((int) $dayOfWeek) . '</td>';
+	$htmlAll .= '<td class="grey">' . date('d. m.', $timestamp) . '</td>';
+	foreach ($times as $time) {
+		$htmlAll .= '<td>' . ($numbers[$time] ?? '') . '</td>';
+	}
+	$htmlAll .= '</tr>';
+}
+$htmlAll .= PHP_EOL;
 
 ?>
 
@@ -116,36 +131,7 @@ $htmlAll .= '</tr>' . PHP_EOL;
 		<table>
 			<thead>
 				<tr>
-					<th>7:00</th>
-					<th>7:30</th>
-					<th>8:00</th>
-					<th>8:30</th>
-					<th>9:00</th>
-					<th>9:30</th>
-					<th>10:00</th>
-					<th>10:30</th>
-					<th>11:00</th>
-					<th>11:30</th>
-					<th>12:00</th>
-					<th>12:30</th>
-					<th>13:00</th>
-					<th>13:30</th>
-					<th>14:00</th>
-					<th>14:30</th>
-					<th>15:00</th>
-					<th>15:30</th>
-					<th>16:00</th>
-					<th>16:30</th>
-					<th>17:00</th>
-					<th>17:30</th>
-					<th>18:00</th>
-					<th>18:30</th>
-					<th>19:00</th>
-					<th>19:30</th>
-					<th>20:00</th>
-					<th>20:30</th>
-					<th>21:00</th>
-					<th>21:30</th>
+					<?php echo $htmlTimes . PHP_EOL ?>
 				</tr>
 			</thead>
 			<tbody>
@@ -158,36 +144,7 @@ $htmlAll .= '</tr>' . PHP_EOL;
 				<tr>
 					<th>Den</th>
 					<th>Datum</th>
-					<th>7:00</th>
-					<th>7:30</th>
-					<th>8:00</th>
-					<th>8:30</th>
-					<th>9:00</th>
-					<th>9:30</th>
-					<th>10:00</th>
-					<th>10:30</th>
-					<th>11:00</th>
-					<th>11:30</th>
-					<th>12:00</th>
-					<th>12:30</th>
-					<th>13:00</th>
-					<th>13:30</th>
-					<th>14:00</th>
-					<th>14:30</th>
-					<th>15:00</th>
-					<th>15:30</th>
-					<th>16:00</th>
-					<th>16:30</th>
-					<th>17:00</th>
-					<th>17:30</th>
-					<th>18:00</th>
-					<th>18:30</th>
-					<th>19:00</th>
-					<th>19:30</th>
-					<th>20:00</th>
-					<th>20:30</th>
-					<th>21:00</th>
-					<th>21:30</th>
+					<?php echo $htmlTimes . PHP_EOL ?>
 				</tr>
 			</thead>
 			<tbody>
