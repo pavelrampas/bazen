@@ -39,7 +39,10 @@ set_exception_handler(function (Throwable $e) {
 $api = filter_input(INPUT_GET, 'api');
 $token = filter_input(INPUT_GET, 'token');
 
-if (isset($api) && isset($token) && $token == $configToken) {
+// empty or example token from config.example.php is never accepted
+$tokenConfigured = !in_array($configToken, ['', 'changeme'], true);
+
+if (isset($api) && isset($token) && $tokenConfigured && $token == $configToken) {
 	echo 'ok';
 
 	if ((int) date('G', time()) > 6 && (int) date('G', time()) < 22) {
