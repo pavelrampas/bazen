@@ -23,6 +23,18 @@ function dayOfWeek(int $dayNumber) {
 
 require 'config.php'; // config file
 
+// errors (e.g. unavailable database) are logged, visitor gets only a general message
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+set_exception_handler(function (Throwable $e) {
+	if (!headers_sent()) {
+		http_response_code(503);
+		header('Content-Type: text/html; charset=utf-8');
+		header('Cache-Control: no-store');
+	}
+	echo '<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Plavecký bazén České Budějovice</title></head>'
+		. '<body><p>Data nejsou momentálně dostupná. Zkuste to prosím později.</p></body></html>';
+});
+
 // api cron part ---------------------------------------------------------------
 $api = filter_input(INPUT_GET, 'api');
 $token = filter_input(INPUT_GET, 'token');
