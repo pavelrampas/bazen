@@ -62,7 +62,8 @@ $resultAvgTime = $db->query("
 		) AS 'time'
 	FROM `pool`
 	WHERE `number` > 0 AND `datetime` > '" . $datetime->format('Y-m-d') . "'
-	GROUP BY `time`");
+	GROUP BY `time`
+	ORDER BY `time`");
 
 $htmlAvgTime = '<tr>';
 while ($row = $resultAvgTime->fetch_assoc()) {
