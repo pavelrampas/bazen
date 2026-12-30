@@ -35,30 +35,6 @@ set_exception_handler(function (Throwable $e) {
 		. '<body><p>Data nejsou momentálně dostupná. Zkuste to prosím později.</p></body></html>';
 });
 
-// api cron part ---------------------------------------------------------------
-$api = filter_input(INPUT_GET, 'api');
-$token = filter_input(INPUT_GET, 'token');
-
-// empty or example token from config.example.php is never accepted
-$tokenConfigured = !in_array($configToken, ['', 'changeme'], true);
-
-if (isset($api) && isset($token) && $tokenConfigured && $token == $configToken) {
-	echo 'ok';
-
-	if ((int) date('G', time()) > 6 && (int) date('G', time()) < 22) {
-		$number = 0;
-		$content = @file_get_contents('https://www.szcb.cz/plavecky-stadion/');
-		$db = new mysqli($configHost, $configUser, $configPass, $configDb);
-		preg_match('/<div class=\"panel-ratio\">(\d+) \/ (\d+)<\/div>/', $content, $data);
-		if (isset($data[1])) {
-			$number = $data[1];
-		}
-		$db->query("INSERT INTO `pool` (`number`, `datetime`) VALUES ('" . $number . "', now());");
-	}
-
-	exit;
-}
-
 // display part ----------------------------------------------------------------
 $datetime = new DateTime();
 $datetime->modify('-60 day');
