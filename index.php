@@ -23,32 +23,47 @@ function dayOfWeek(int $dayNumber) {
 
 require 'config.php'; // config file
 
-// api cron part ---------------------------------------------------------------
-$api = filter_input(INPUT_GET, 'api');
-$token = filter_input(INPUT_GET, 'token');
+date_default_timezone_set('Europe/Prague');
 
-if (isset($api) && isset($token) && $token == $configToken) {
-	echo 'ok';
-
-	if ((int) date('G', time()) > 6 && (int) date('G', time()) < 22) {
-		$number = 0;
-		$content = @file_get_contents('https://www.szcb.cz/plavecky-stadion/');
-		$db = new mysqli($configHost, $configUser, $configPass, $configDb);
-		preg_match('/<div class=\"panel-ratio\">(\d+) \/ (\d+)<\/div>/', $content, $data);
-		if (isset($data[1])) {
-			$number = $data[1];
-		}
-		$db->query("INSERT INTO `pool` (`number`, `datetime`) VALUES ('" . $number . "', now());");
-	}
-
+// hosting sends all unknown addresses here, only the home page exists
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (!in_array($path, ['/', '/index.php'], true)) {
+	http_response_code(404);
+	header('Cache-Control: no-cache');
+	echo '<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Stránka nenalezena</title></head>'
+		. '<body><p>Stránka nenalezena. <a href="/">Přejít na úvodní stránku</a></p></body></html>';
 	exit;
 }
+
+// errors (e.g. unavailable database) are logged, visitor gets only a general message
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+set_exception_handler(function (Throwable $e) {
+	if (!headers_sent()) {
+		http_response_code(503);
+		header('Content-Type: text/html; charset=utf-8');
+		header('Cache-Control: no-store');
+	}
+	echo '<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Plavecký bazén České Budějovice</title></head>'
+		. '<body><p>Data nejsou momentálně dostupná. Zkuste to prosím později.</p></body></html>';
+});
 
 // display part ----------------------------------------------------------------
 $datetime = new DateTime();
 $datetime->modify('-60 day');
 
 $db = new mysqli($configHost, $configUser, $configPass, $configDb);
+
+// table columns, one for every half hour when the attendance is measured
+$times = [];
+for ($hour = 7; $hour < 22; $hour++) {
+	$times[] = sprintf('%02d:00', $hour);
+	$times[] = sprintf('%02d:30', $hour);
+}
+
+$htmlTimes = '';
+foreach ($times as $time) {
+	$htmlTimes .= '<th>' . ltrim($time, '0') . '</th>';
+}
 
 // average at time for the last 60 days
 $resultAvgTime = $db->query("
@@ -62,39 +77,45 @@ $resultAvgTime = $db->query("
 		) AS 'time'
 	FROM `pool`
 	WHERE `number` > 0 AND `datetime` > '" . $datetime->format('Y-m-d') . "'
-	GROUP BY `time`");
+	GROUP BY `time`
+	ORDER BY `time`");
+
+$averages = [];
+while ($row = $resultAvgTime->fetch_assoc()) {
+	$averages[$row['time']] = $row['average'];
+}
 
 $htmlAvgTime = '<tr>';
-while ($row = $resultAvgTime->fetch_assoc()) {
-	$htmlAvgTime .= '<td>' . $row['average'] . '</td>';
+foreach ($times as $time) {
+	$htmlAvgTime .= '<td>' . ($averages[$time] ?? '') . '</td>';
 }
 $htmlAvgTime .= '</tr>';
 
 // all data for the last 60 days
 $resultAll = $db->query("SELECT * FROM `pool` WHERE `datetime` > '" . $datetime->format('Y-m-d') . "' ORDER BY `datetime`");
 
-$htmlAll = '';
-$dayActual = '0';
-$first = true;
+$days = [];
 while ($row = $resultAll->fetch_assoc()) {
-	$day = date('d', strtotime($row['datetime']));
-
-	if ($day != $dayActual) {
-		$dayActual = $day;
-		if ($first) {
-			$first = false;
-		} else {
-			$htmlAll .= '</tr>';
-		}
-		$dayOfWeek = date('N', strtotime($row['datetime']));
-		$htmlAll .= '<tr class="day' . $dayOfWeek . '">';
-		$htmlAll .= '<td class="grey">' . dayOfWeek((int) $dayOfWeek) . '</td>';
-		$htmlAll .= '<td class="grey">' . date('d. m.', strtotime($row['datetime'])) . '</td>';
-	}
-
-	$htmlAll .= '<td>' . $row['number'] . '</td>';
+	$timestamp = strtotime($row['datetime']);
+	$time = date('H', $timestamp) . ((int) date('i', $timestamp) < 30 ? ':00' : ':30');
+	$days[date('Y-m-d', $timestamp)][$time] = $row['number']; // the last measurement wins
 }
-$htmlAll .= '</tr>' . PHP_EOL;
+
+$htmlAll = '';
+foreach ($days as $date => $numbers) {
+	$timestamp = strtotime($date);
+	$dayOfWeek = date('N', $timestamp);
+	$htmlAll .= '<tr class="day' . $dayOfWeek . '">';
+	$htmlAll .= '<td class="grey">' . dayOfWeek((int) $dayOfWeek) . '</td>';
+	$htmlAll .= '<td class="grey">' . date('d. m.', $timestamp) . '</td>';
+	foreach ($times as $time) {
+		$htmlAll .= '<td>' . ($numbers[$time] ?? '') . '</td>';
+	}
+	$htmlAll .= '</tr>';
+}
+$htmlAll .= PHP_EOL;
+
+header('Cache-Control: max-age=180');
 
 ?>
 
@@ -106,7 +127,9 @@ $htmlAll .= '</tr>' . PHP_EOL;
         <meta name="author" content="Pavel Rampas">
 		<meta name="description" content="Obsazenost plaveckého bazénu České Budějovice.">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="/style.css?v=1">
+        <link rel="stylesheet" href="/style.css?v=<?php echo filemtime(__DIR__ . '/style.css') ?>">
+        <link rel="icon" href="/favicon.ico" sizes="48x48">
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
     </head>
     <body>
 		<h1>Obsazenost plaveckého bazénu České Budějovice</h1>
@@ -115,36 +138,7 @@ $htmlAll .= '</tr>' . PHP_EOL;
 		<table>
 			<thead>
 				<tr>
-					<th>7:00</th>
-					<th>7:30</th>
-					<th>8:00</th>
-					<th>8:30</th>
-					<th>9:00</th>
-					<th>9:30</th>
-					<th>10:00</th>
-					<th>10:30</th>
-					<th>11:00</th>
-					<th>11:30</th>
-					<th>12:00</th>
-					<th>12:30</th>
-					<th>13:00</th>
-					<th>13:30</th>
-					<th>14:00</th>
-					<th>14:30</th>
-					<th>15:00</th>
-					<th>15:30</th>
-					<th>16:00</th>
-					<th>16:30</th>
-					<th>17:00</th>
-					<th>17:30</th>
-					<th>18:00</th>
-					<th>18:30</th>
-					<th>19:00</th>
-					<th>19:30</th>
-					<th>20:00</th>
-					<th>20:30</th>
-					<th>21:00</th>
-					<th>21:30</th>
+					<?php echo $htmlTimes . PHP_EOL ?>
 				</tr>
 			</thead>
 			<tbody>
@@ -157,36 +151,7 @@ $htmlAll .= '</tr>' . PHP_EOL;
 				<tr>
 					<th>Den</th>
 					<th>Datum</th>
-					<th>7:00</th>
-					<th>7:30</th>
-					<th>8:00</th>
-					<th>8:30</th>
-					<th>9:00</th>
-					<th>9:30</th>
-					<th>10:00</th>
-					<th>10:30</th>
-					<th>11:00</th>
-					<th>11:30</th>
-					<th>12:00</th>
-					<th>12:30</th>
-					<th>13:00</th>
-					<th>13:30</th>
-					<th>14:00</th>
-					<th>14:30</th>
-					<th>15:00</th>
-					<th>15:30</th>
-					<th>16:00</th>
-					<th>16:30</th>
-					<th>17:00</th>
-					<th>17:30</th>
-					<th>18:00</th>
-					<th>18:30</th>
-					<th>19:00</th>
-					<th>19:30</th>
-					<th>20:00</th>
-					<th>20:30</th>
-					<th>21:00</th>
-					<th>21:30</th>
+					<?php echo $htmlTimes . PHP_EOL ?>
 				</tr>
 			</thead>
 			<tbody>

@@ -1,53 +1,36 @@
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.bazen\.pavelrampas\.cz [NC]
-RewriteRule (.*) http://bazen.pavelrampas.cz/$1 [R=301,QSA,L]
+RewriteRule (.*) https://bazen.pavelrampas.cz/$1 [R=301,QSA,L]
 
+AddDefaultCharset utf-8
 <IfModule mod_mime.c>
-	AddType application/manifest+json webmanifest
-
-	AddDefaultCharset utf-8
-	AddCharset utf-8 .css
-</IfModule>
-
-# expires caching
-<IfModule mod_expires.c>
-    ExpiresActive On
-    ExpiresByType image/jpg "access plus 6 month"
-    ExpiresByType image/jpeg "access plus 6 month"
-    ExpiresByType image/gif "access plus 6 month"
-    ExpiresByType image/png "access plus 6 month"
-    ExpiresByType text/css "access plus 6 month"
-    ExpiresByType application/pdf "access plus 6 month"
-    ExpiresByType text/x-javascript "access plus 6 month"
-    ExpiresByType application/x-javascript "access plus 6 month"
-    ExpiresByType application/javascript "access plus 6 month"
-    ExpiresByType application/x-shockwave-flash "access plus 6 month"
-    ExpiresByType image/x-icon "access plus 6 month"
-    ExpiresByType image/icon "access plus 3 month"
-    ExpiresByType application/x-ico "access plus 6 month"
-    ExpiresByType application/ico "access plus 6 month"
-    ExpiresDefault "access plus 1 days"
+	AddCharset utf-8 .css .js .svg
+	AddType "text/css; charset=utf-8" .css
+	AddType "application/javascript; charset=utf-8" .js
+	AddType image/svg+xml .svg
 </IfModule>
 
 # gzip compression
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/x-javascript text/javascript application/javascript application/json
+	AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/x-javascript text/javascript application/javascript application/json image/svg+xml
 </IfModule>
 
-# Security
 <IfModule mod_headers.c>
-    Header set Cache-Control "max-age=31536000"
-    <FilesMatch "\.(htm||html|php)$">
-        Header set Cache-Control "max-age=180"
-    </FilesMatch>
-	<FilesMatch "\.(css|js|webmanifest|gif|jpeg|jpg|png|pdf|json|ico|icon)$">
-        Header set Cache-Control "max-age=31536000, immutable"
-    </FilesMatch>
-	<FilesMatch "\.html$">
-		Header set Content-Security-Policy "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; object-src 'self'; font-src 'self' data:; frame-ancestors 'self';"
+	# Cache, PHP files set their own Cache-Control
+	<FilesMatch "\.(htm|html)$">
+		Header set Cache-Control "max-age=180"
 	</FilesMatch>
-	Header set Strict-Transport-Security "max-age=31536000" env=HTTPS
-	Header set X-Content-Type-Options nosniff
-    Header set Referrer-Policy "no-referrer"
-	Header set Permissions-Policy "geolocation=(), microphone=(), camera=(), fullscreen=(self)"
+	<FilesMatch "\.(css|js|webmanifest|gif|jpeg|jpg|png|pdf|json|ico|icon|svg)$">
+		Header set Cache-Control "max-age=31536000, immutable"
+	</FilesMatch>
+	<FilesMatch "\.txt$">
+		Header set Cache-Control "max-age=86400"
+	</FilesMatch>
+
+	# Security
+	Header always set Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+	Header always set X-Content-Type-Options nosniff
+	Header always set Referrer-Policy "no-referrer"
+	Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), fullscreen=(self)"
 </IfModule>
