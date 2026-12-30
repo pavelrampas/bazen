@@ -6,6 +6,8 @@ require __DIR__ . '/config.php'; // config file
 
 // command line needs no token, web access only with ?token=..., empty or example token is never accepted
 if (isset($_SERVER['REQUEST_METHOD'])) {
+	header('Cache-Control: no-store');
+
 	$token = filter_input(INPUT_GET, 'token');
 	$tokenConfigured = !in_array($configToken ?? '', ['', 'changeme'], true);
 
