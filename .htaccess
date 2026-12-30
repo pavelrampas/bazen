@@ -1,36 +1,37 @@
 RewriteEngine On
-RewriteCond %{HTTP_HOST} ^www\.bazen\.pavelrampas\.cz [NC]
-RewriteRule (.*) https://bazen.pavelrampas.cz/$1 [R=301,QSA,L]
+
+# http to https, X-Forwarded-Proto prevents a redirect loop behind the CDN
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://bazen.pavelrampas.cz%{REQUEST_URI} [R=301,L]
 
 AddDefaultCharset utf-8
 <IfModule mod_mime.c>
-	AddCharset utf-8 .css .js .svg
-	AddType "text/css; charset=utf-8" .css
-	AddType "application/javascript; charset=utf-8" .js
+	AddCharset utf-8 .css .svg
 	AddType image/svg+xml .svg
 </IfModule>
 
 # gzip compression
 <IfModule mod_deflate.c>
-	AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/x-javascript text/javascript application/javascript application/json image/svg+xml
+	AddOutputFilterByType DEFLATE text/html text/plain text/css image/svg+xml
 </IfModule>
 
 <IfModule mod_headers.c>
 	# Cache, PHP files set their own Cache-Control
-	<FilesMatch "\.(htm|html)$">
-		Header set Cache-Control "max-age=180"
-	</FilesMatch>
-	<FilesMatch "\.(css|js|webmanifest|gif|jpeg|jpg|png|pdf|json|ico|icon|svg)$">
+	# style.css has a version in its address
+	<FilesMatch "\.css$">
 		Header set Cache-Control "max-age=31536000, immutable"
 	</FilesMatch>
-	<FilesMatch "\.txt$">
+	<FilesMatch "\.(ico|svg|txt)$">
 		Header set Cache-Control "max-age=86400"
 	</FilesMatch>
 
 	# Security
-	Header always set Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	Header always set Content-Security-Policy "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 	Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
 	Header always set X-Content-Type-Options nosniff
 	Header always set Referrer-Policy "no-referrer"
 	Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), fullscreen=(self)"
+	Header always set Cross-Origin-Opener-Policy "same-origin"
+	Header always set Cross-Origin-Resource-Policy "same-origin"
 </IfModule>
