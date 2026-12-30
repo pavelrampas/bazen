@@ -25,6 +25,16 @@ require 'config.php'; // config file
 
 date_default_timezone_set('Europe/Prague');
 
+// hosting sends all unknown addresses here, only the home page exists
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (!in_array($path, ['/', '/index.php'], true)) {
+	http_response_code(404);
+	header('Cache-Control: no-cache');
+	echo '<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Stránka nenalezena</title></head>'
+		. '<body><p>Stránka nenalezena. <a href="/">Přejít na úvodní stránku</a></p></body></html>';
+	exit;
+}
+
 // errors (e.g. unavailable database) are logged, visitor gets only a general message
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 set_exception_handler(function (Throwable $e) {

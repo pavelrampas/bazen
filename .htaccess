@@ -36,7 +36,6 @@ RewriteRule (.*) https://bazen.pavelrampas.cz/$1 [R=301,QSA,L]
 
 # Security
 <IfModule mod_headers.c>
-    Header set Cache-Control "max-age=31536000"
     <FilesMatch "\.(htm||html|php)$">
         Header set Cache-Control "max-age=180"
     </FilesMatch>
