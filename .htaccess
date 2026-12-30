@@ -1,6 +1,6 @@
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.bazen\.pavelrampas\.cz [NC]
-RewriteRule (.*) http://bazen.pavelrampas.cz/$1 [R=301,QSA,L]
+RewriteRule (.*) https://bazen.pavelrampas.cz/$1 [R=301,QSA,L]
 
 <IfModule mod_mime.c>
 	AddType application/manifest+json webmanifest
