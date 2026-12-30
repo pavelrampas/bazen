@@ -126,6 +126,8 @@ $htmlAll .= PHP_EOL;
 		<meta name="description" content="Obsazenost plaveckého bazénu České Budějovice.">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="stylesheet" href="/style.css?v=1">
+        <link rel="icon" href="/favicon.ico" sizes="48x48">
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
     </head>
     <body>
 		<h1>Obsazenost plaveckého bazénu České Budějovice</h1>
