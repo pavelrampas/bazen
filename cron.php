@@ -15,17 +15,16 @@ if (isset($_SERVER['REQUEST_METHOD'])) {
 	}
 }
 
-// command line can have different timezone than web
+// time of measurement is always local, regardless of server and database settings
 date_default_timezone_set('Europe/Prague');
+$now = new DateTime();
 
-if ((int) date('G') > 6 && (int) date('G') < 22) {
+if ((int) $now->format('G') > 6 && (int) $now->format('G') < 22) {
 	$db = new mysqli($configHost, $configUser, $configPass, $configDb);
 
 	// attendance for the current half hour is already saved, do not download it again
-	$result = $db->query("
-		SELECT 1 FROM `pool`
-		WHERE `datetime` >= DATE_FORMAT(now(), IF(MINUTE(now()) < 30, '%Y-%m-%d %H:00:00', '%Y-%m-%d %H:30:00'))
-		LIMIT 1");
+	$halfHour = $now->format('Y-m-d H:') . ((int) $now->format('i') < 30 ? '00' : '30') . ':00';
+	$result = $db->query("SELECT 1 FROM `pool` WHERE `datetime` >= '" . $halfHour . "' LIMIT 1");
 	if ($result->num_rows > 0) {
 		exit;
 	}
@@ -36,5 +35,5 @@ if ((int) date('G') > 6 && (int) date('G') < 22) {
 	if (isset($data[1])) {
 		$number = $data[1];
 	}
-	$db->query("INSERT INTO `pool` (`number`, `datetime`) VALUES ('" . $number . "', now());");
+	$db->query("INSERT INTO `pool` (`number`, `datetime`) VALUES ('" . $number . "', '" . $now->format('Y-m-d H:i:s') . "');");
 }

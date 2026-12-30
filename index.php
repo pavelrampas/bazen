@@ -23,6 +23,8 @@ function dayOfWeek(int $dayNumber) {
 
 require 'config.php'; // config file
 
+date_default_timezone_set('Europe/Prague');
+
 // errors (e.g. unavailable database) are logged, visitor gets only a general message
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 set_exception_handler(function (Throwable $e) {
